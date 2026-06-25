@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// USER & AUTH
+// ============================================
+
+enum UserRole {
+  customer
+  owner
+  local_admin
+  super_admin
+}
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique
+  name          String
+  phone         String?   @unique
+  role          UserRole  @default(customer)
+  avatarUrl     String?   @map("avatar_url")
+  city          String?
+  state         String?
+  emailVerified Boolean   @default(false) @map("email_verified")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  cars          Car[]
+  bookingsAsCustomer Booking[] @relation("CustomerBookings")
+  bookingsAsOwner    Booking[] @relation("OwnerBookings")
+  adminRegions  AdminRegion[]
+
+  @@map("users")
+}
+
+// ============================================
+// CAR LISTINGS
+// ============================================
+
+enum FuelType {
+  petrol
+  diesel
+  ev
+  hybrid
+  cng
+}
+
+enum Transmission {
+  manual
+  automatic
+}
+
+enum CarStatus {
+  pending
+  approved
+  rejected
+  unlisted
+}
+
+model Car {
+  id            String       @id @default(uuid()) @db.Uuid
+  ownerId       String       @map("owner_id") @db.Uuid
+  make          String
+  model         String
+  year          Int
+  fuelType      FuelType     @map("fuel_type")
+  transmission  Transmission
+  seats         Int          @default(5)
+  pricePerDay   Decimal      @map("price_per_day") @db.Decimal(10, 2)
+  pricePerHour  Decimal?     @map("price_per_hour") @db.Decimal(10, 2)
+  city          String
+  state         String
+  address       String
+  latitude      Decimal?     @db.Decimal(10, 7)
+  longitude     Decimal?     @db.Decimal(10, 7)
+  photos        Json         @default("[]")
+  description   String       @db.Text
+  status        CarStatus    @default(pending)
+  features      Json         @default("[]")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  // Relations
+  owner         User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  bookings      Booking[]
+
+  @@index([city, state])
+  @@index([status])
+  @@index([ownerId])
+  @@map("cars")
+}
+
+// ============================================
+// BOOKINGS
+// ============================================
+
+enum BookingStatus {
+  pending
+  approved
+  rejected
+  cancelled
+  active
+  completed
+}
+
+model Booking {
+  id              String        @id @default(uuid()) @db.Uuid
+  carId           String        @map("car_id") @db.Uuid
+  customerId      String        @map("customer_id") @db.Uuid
+  ownerId         String        @map("owner_id") @db.Uuid
+  startDate       DateTime      @map("start_date")
+  endDate         DateTime      @map("end_date")
+  totalAmount     Decimal       @map("total_amount") @db.Decimal(10, 2)
+  status          BookingStatus @default(pending)
+  pickupLocation  String        @map("pickup_location")
+  notes           String?       @db.Text
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  car             Car           @relation(fields: [carId], references: [id], onDelete: Cascade)
+  customer        User          @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Cascade)
+  owner           User          @relation("OwnerBookings", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([carId])
+  @@index([customerId])
+  @@index([ownerId])
+  @@index([status])
+  @@map("bookings")
+}
+
+// ============================================
+// ADMIN REGIONS
+// ============================================
+
+model AdminRegion {
+  id        String   @id @default(uuid()) @db.Uuid
+  adminId   String   @map("admin_id") @db.Uuid
+  state     String
+  city      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  admin     User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@unique([adminId, state, city])
+  @@map("admin_regions")
+}
