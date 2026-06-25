@@ -45,9 +45,9 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     // When asChild is true, render the child element with button styles
     if (asChild && children && typeof children === "object" && "props" in (children as ReactElement)) {
       const child = children as ReactElement<Record<string, unknown>>;
-      const { props: childProps, type: ChildType } = child;
+      const { props: childProps } = child;
+      const ChildType = child.type as any;
       return (
-        // @ts-expect-error — dynamic element type from child
         <ChildType
           {...childProps}
           className={cn(buttonVariants({ variant, size, className }), childProps.className as string)}
